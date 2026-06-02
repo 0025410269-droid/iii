@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ứng dụng Chấm điểm Phát âm Tiếng Trung</title>
+    <style>
+        :root {
+            --primary-color: #f7d774; /* Màu vàng ấm chính */
+            --secondary-color: #8ac926; /* Màu xanh lá cây */
+            --bg-color: #fffbeb;
+            --text-color: #5c4a16;
+            --panel-bg: #fff;
+            --panel-shadow: 0 10px 25px rgba(247, 215, 116, 0.3);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Trang trí cây lá SVG */
+        .leaf-decoration {
+            position: absolute;
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        .leaf-1 { top: -20px; left: -20px; width: 150px; transform: rotate(15deg); }
+        .leaf-2 { bottom: -30px; right: -30px; width: 180px; transform: rotate(-10deg); }
+        .leaf-3 { top: 40%; right: -50px; width: 100px; transform: rotate(100deg); opacity: 0.4;}
+
+        .app-container {
+            background-color: var(--panel-bg);
+            width: 90%;
+            max-width: 600px;
+            padding: 40px;
+            border-radius: 30px;
+            box-shadow: var(--panel-shadow);
+            position: relative;
+            z-index: 10;
+            border: 5px solid var(--primary-color);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: var(--text-color);
+            margin: 0;
+            font-size: 2.2rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            color: var(--secondary-color);
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+
+        /* Khu vực hiển thị câu */
+        .phrase-display {
+            background-color: #fefce8;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            border: 2px dashed var(--primary-color);
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        #target-hanzi {
+            font-size: 4rem;
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+
+        #target-pinyin {
+            font-size: 1.5rem;
+            color: #777;
+            margin: 0;
+        }
+
+        #target-translation {
+            font-size: 1rem;
+            color: #999;
+            font-style: italic;
+            margin-top: 5px;
+        }
+
+        /* Nút điều khiển */
+        .controls {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .nav-btn {
+            background: none;
+            border: 2px solid var(--primary-color);
+            color: var(--text-color);
+            padding: 10px 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .nav-btn:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .record-btn-container {
+            position: relative;
+        }
+
+        #record-btn {
+            background-color: var(--secondary-color);
+            color: white;
+            border: none;
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            font-size: 2rem;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(138, 201, 38, 0.4);
+            transition: all 0.3s ease;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #record-btn:hover {
+            transform: scale(1.1);
+        }
+
+        #record-btn.recording {
+            background-color: #ff595e;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 89, 94, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(255, 89, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 89, 94, 0); }
+        }
+
+        /* Kết quả */
+        .results-panel {
+            border-top: 2px solid var(--primary-color);
+            padding-top: 20px;
+            text-align: center;
+        }
+
+        .result-item {
+            margin-bottom: 15px;
+        }
+
+        .result-label {
+            font-weight: bold;
+            color: #777;
+        }
+
+        #recognized-text {
+            font-size: 1.5rem;
+            color: var(--secondary-color);
+            font-weight: bold;
+        }
+
+        #score-display {
+            font-size: 4rem;
+            font-weight: bold;
+            color: var(--text-color);
+        }
+
+        #feedback-message {
+            font-size: 1.2rem;
+            margin-top: 10px;
+        }
+
+        .score-excellent { color: #8ac926 !important; }
+        .score-good { color: #f7d774 !important; }
+        .score-try-again { color: #ff595e !important; }
+
+    </style>
+</head>
+<body>
+
+    <svg class="leaf-decoration leaf-1" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M50 0C50 0 95 30 95 65C95 100 50 100 50 100C50 100 5 100 5 65C5 30 50 0 50 0Z" fill="#8ac926"/>
+        <path d="M50 10C50 10 80 35 80 60C80 85 50 85 50 85C50 85 20 85 20 60C20 35 50 10 50 10Z" fill="#fffbeb" opacity="0.3"/>
+        <path d="M50 0V100M50 100L75 75M50 100L25 75" stroke="#f7d774" stroke-width="2"/>
+    </svg>
+    <svg class="leaf-decoration leaf-2" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M0 50C0 50 30 5 65 5C100 5 100 50 100 50C100 50 100 95 65 95C30 95 0 50 0 50Z" fill="#a5d6a7"/>
+        <path d="M10 50C10 50 35 15 60 15C85 15 85 50 85 50C85 50 85 85 60 85C35 85 10 50 10 50Z" fill="#fff" opacity="0.4"/>
+        <path d="M0 50H100M100 50L75 75M100 50L75 25" stroke="#5c4a16" stroke-width="2"/>
+    </svg>
+    <svg class="leaf-decoration leaf-3" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M50 0C50 0 95 30 95 65C95 100 50 100 50 100C50 100 5 100 5 65C5 30 50 0 50 0Z" fill="#8ac926"/>
+    </svg>
+
+    <div class="app-container">
+        <header>
+            <h1>汉语发音打分</h1>
+            <div class="subtitle">Chinese Pronunciation App</div>
+        </header>
+
+        <main>
+            <div class="phrase-display">
+                <p id="target-hanzi">你好</p>
+                <p id="target-pinyin">nǐ hǎo</p>
+                <p id="target-translation">(Hello)</p>
+            </div>
+
+            <div class="controls">
+                <button id="prev-btn" class="nav-btn" onclick="changePhrase(-1)">上一句</button>
+                <div class="record-btn-container">
+                    <button id="record-btn" onclick="toggleRecording()">
+                        <span id="record-icon">🎤</span>
+                    </button>
+                </div>
+                <button id="next-btn" class="nav-btn" onclick="changePhrase(1)">下一句</button>
+            </div>
+
+            <div class="results-panel">
+                <div class="result-item">
+                    <span class="result-label">Bạn vừa nói:</span>
+                    <p id="recognized-text">...</p>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Điểm số:</span>
+                    <p id="score-display">-- / 100</p>
+                </div>
+                <p id="feedback-message">Nhấn micro để bắt đầu ghi âm.</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Danh sách các câu tiếng Trung
+        const phrases = [
+            { hanzi: "你好", pinyin: "nǐ hǎo", translation: "Hello" },
+            { hanzi: "谢谢", pinyin: "xièxie", translation: "Thank you" },
+            { hanzi: "再见", pinyin: "zàijiàn", translation: "Goodbye" },
+            { hanzi: "早上好", pinyin: "zǎoshang hǎo", translation: "Good morning" },
+            { hanzi: "我爱你", pinyin: "wǒ ài nǐ", translation: "I love you" },
+            { hanzi: "天气很好", pinyin: "tiānqì hěn hǎo", translation: "The weather is good" },
+            { hanzi: "我想吃饭", pinyin: "wǒ xiǎng chīfàn", translation: "I want to eat" },
+            { hanzi: "这是什么", pinyin: "zhè shì shénme", translation: "What is this?" },
+            { hanzi: "学中文", pinyin: "xué zhōngwén", translation: "Learn Chinese" },
+            { hanzi: "祝你生日快乐", pinyin: "zhù nǐ shēngrì kuàilè", translation: "Happy Birthday to you" }
+        ];
+
+        let currentPhraseIndex = 0;
+        let isRecording = false;
+        let recognition;
+
+        // Khởi tạo hiển thị
+        updatePhraseDisplay();
+
+        // Kiểm tra hỗ trợ Web Speech API
+        if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+            alert("Trình duyệt của bạn không hỗ trợ Nhận dạng Giọng nói. Vui lòng sử dụng Chrome hoặc Edge.");
+            document.getElementById('record-btn').disabled = true;
+        } else {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'zh-CN'; // Đặt ngôn ngữ là tiếng Trung (Giản thể)
+            recognition.interimResults = false; // Chỉ lấy kết quả cuối cùng
+
+            recognition.onstart = () => {
+                isRecording = true;
+                updateRecordButtonState();
+                document.getElementById('feedback-message').innerText = "Đang lắng nghe... Hãy nói!";
+            };
+
+            recognition.onend = () => {
+                isRecording = false;
+                updateRecordButtonState();
+            };
+
+            recognition.onresult = (event) => {
+                const recognizedText = event.results[0][0].transcript;
+                const confidence = event.results[0][0].confidence;
+                document.getElementById('recognized-text').innerText = recognizedText;
+                
+                // Tính điểm dựa trên độ tin cậy và so sánh văn bản
+                scorePronunciation(recognizedText, confidence);
+            };
+
+            recognition.onerror = (event) => {
+                document.getElementById('feedback-message').innerText = `Lỗi: ${event.error}. Thử lại.`;
+                isRecording = false;
+                updateRecordButtonState();
+            };
+        }
+
+        function updatePhraseDisplay() {
+            const currentPhrase = phrases[currentPhraseIndex];
+            document.getElementById('target-hanzi').innerText = currentPhrase.hanzi;
+            document.getElementById('target-pinyin').innerText = currentPhrase.pinyin;
+            document.getElementById('target-translation').innerText = `(${currentPhrase.translation})`;
+            
+            // Cập nhật trạng thái nút
+            document.getElementById('prev-btn').disabled = (currentPhraseIndex === 0);
+            document.getElementById('next-btn').disabled = (currentPhraseIndex === phrases.length - 1);
+
+            // Xóa kết quả cũ
+            resetResults();
+        }
+
+        function changePhrase(direction) {
+            currentPhraseIndex += direction;
+            if (currentPhraseIndex < 0) currentPhraseIndex = 0;
+            if (currentPhraseIndex >= phrases.length) currentPhraseIndex = phrases.length - 1;
+            updatePhraseDisplay();
+        }
+
+        function toggleRecording() {
+            if (isRecording) {
+                recognition.stop();
+            } else {
+                recognition.start();
+            }
+        }
+
+        function updateRecordButtonState() {
+            const btn = document.getElementById('record-btn');
+            const icon = document.getElementById('record-icon');
+            if (isRecording) {
+                btn.classList.add('recording');
+                icon.innerText = "⏹️"; // Biểu tượng dừng
+            } else {
+                btn.classList.remove('recording');
+                icon.innerText = "🎤"; // Biểu tượng mic
+            }
+        }
+
+        function resetResults() {
+            document.getElementById('recognized-text').innerText = "...";
+            document.getElementById('score-display').innerText = "-- / 100";
+            document.getElementById('feedback-message').innerText = "Nhấn micro để bắt đầu ghi âm.";
+            document.getElementById('score-display').className = "";
+        }
+
+        function scorePronunciation(recognized, confidence) {
+            const target = phrases[currentPhraseIndex].hanzi;
+            let finalScore = 0;
+            let message = "";
+            let scoreClass = "";
+
+            // 1. So sánh văn bản nhận diện với văn bản mục tiêu
+            let textMatch = (recognized === target);
+            
+            // 2. Thuật toán tính điểm đơn giản
+            // Kết hợp kết quả so sánh văn bản và độ tin cậy của API
+            if (textMatch) {
+                finalScore = Math.round(90 + (confidence * 10)); // Điểm cao nếu khớp văn bản
+                message = "Rất tốt! 发音非常好!";
+                scoreClass = "score-excellent";
+            } else {
+                // Thử tìm xem các ký tự có khớp một phần không
+                let matchCount = 0;
+                for (let char of recognized) {
+                    if (target.includes(char)) {
+                        matchCount++;
+                    }
+                }
+                const matchPercent = target.length > 0 ? (matchCount / target.length) : 0;
+                
+                finalScore = Math.round((matchPercent * 60) + (confidence * 20));
+                
+                if (finalScore >= 70) {
+                    message = "Khá tốt. Hãy chú ý thanh điệu.";
+                    scoreClass = "score-good";
+                } else {
+                    message = "Cần cố gắng thêm. Thử lại nhé!";
+                    scoreClass = "score-try-again";
+                }
+            }
+
+            // Đảm bảo điểm không vượt quá 100
+            finalScore = Math.min(finalScore, 100);
+
+            // Hiển thị kết quả
+            document.getElementById('score-display').innerText = `${finalScore} / 100`;
+            document.getElementById('score-display').className = scoreClass;
+            document.getElementById('feedback-message').innerText = message;
+        }
+
+    </script>
+</body>
+</html>
